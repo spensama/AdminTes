@@ -1287,29 +1287,58 @@
       assignSequentialExamNumbers();
       const rombels = getAvailableRombels();
       const chunksByLevel = { VII: [], VIII: [], IX: [], OTHER: [] };
+
       rombels.forEach(rb => {
         const list = getStudentsByRombelSorted(rb);
         const lvl = getLevelFromRombel(rb) || 'OTHER';
         for (let i = 0; i < list.length; i += DESKS_PER_ROOM) {
-          chunksByLevel[lvl].push({ rombel: rb, start: i + 1, end: Math.min(i + DESKS_PER_ROOM, list.length) });
+          chunksByLevel[lvl].push({
+            rombel: rb,
+            start: i + 1,
+            end: Math.min(i + DESKS_PER_ROOM, list.length)
+          });
         }
       });
+
+      // Urutan tingkat kelas dari yang terendah ke tertinggi
+      const levelRank = { VII: 1, VIII: 2, IX: 3, OTHER: 4 };
+
       initDefaultRoomConfig();
       for (let r = 0; r < TOTAL_ROOMS; r++) {
-        const sortedLvls = Object.keys(chunksByLevel).filter(k => chunksByLevel[k].length > 0).sort((a, b) => chunksByLevel[b].length - chunksByLevel[a].length);
-        const c1 = sortedLvls[0] ? chunksByLevel[sortedLvls[0]].shift() : null;
-        const c2 = sortedLvls[1] ? chunksByLevel[sortedLvls[1]].shift() : null;
+        // Ambil 2 tingkat dengan sisa kelompok terbanyak agar pembagian merata
+        const sortedLvls = Object.keys(chunksByLevel)
+          .filter(k => chunksByLevel[k].length > 0)
+          .sort((a, b) => chunksByLevel[b].length - chunksByLevel[a].length);
+
+        let c1 = sortedLvls[0] ? chunksByLevel[sortedLvls[0]].shift() : null;
+        let c2 = sortedLvls[1] ? chunksByLevel[sortedLvls[1]].shift() : null;
+
+        // Pastikan Kursi Kiri (c1) selalu memiliki tingkat kelas lebih rendah dari Kursi Kanan (c2)
+        if (c1 && c2) {
+          const rank1 = levelRank[getLevelFromRombel(c1.rombel) || 'OTHER'] || 4;
+          const rank2 = levelRank[getLevelFromRombel(c2.rombel) || 'OTHER'] || 4;
+          if (rank1 > rank2) {
+            const temp = c1;
+            c1 = c2;
+            c2 = temp;
+          }
+        }
+
         appState.roomConfig[r] = {
           ruang: padZero(r + 1),
-          class1: c1 ? c1.rombel : '', start1: c1 ? c1.start : 1, end1: c1 ? c1.end : 16,
-          class2: c2 ? c2.rombel : '', start2: c2 ? c2.start : 1, end2: c2 ? c2.end : 16
+          class1: c1 ? c1.rombel : '',
+          start1: c1 ? c1.start : 1,
+          end1: c1 ? c1.end : 16,
+          class2: c2 ? c2.rombel : '',
+          start2: c2 ? c2.start : 1,
+          end2: c2 ? c2.end : 16
         };
       }
+
       saveToLocalCache();
       renderRoomMatrixTable();
-      showToast('Matriks 27 ruang berhasil diisi otomatis (2 kelas berbeda tingkat per ruang)!', 'success');
+      showToast('Matriks 27 ruang berhasil diisi otomatis (tingkat rendah di Kiri, tinggi di Kanan)!', 'success');
     }
-
     function generateAutoPlotting() {
       if (appState.siswa.length === 0) { showToast('Belum ada data siswa untuk di-plot!', 'warning'); return; }
       assignSequentialExamNumbers();
